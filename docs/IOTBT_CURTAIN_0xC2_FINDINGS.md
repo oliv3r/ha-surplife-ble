@@ -150,9 +150,38 @@ E0 02 <preview 00> <effect id> <speed 0-100> <brightness 0-100>
 - No checksum.
 - Transport cmdId is `0x0A`, not `0x0B`.
 - This is the `scene_data_v3` template in the vendor `wifi_dp_cmd.json`.
-- Effect 1: the whole curtain cycles through one color at a time.
-- Effect 10: a multi-color per-pixel pattern (a rainbow fill, bottom to top).
-- Other effect IDs are untested.
+- The curtain has 17 built-in effects, IDs 1-17 (1-based). IDs 18 and above are no-ops: the
+  curtain keeps the last frame it showed (probe 2026-12-14, IOTBT437).
+- The names in `EFFECT_NAMES` are ours. The app's Effect tab shows 17 preview tiles in id
+  order with no labels. The table below condenses what each tile shows, matched to the probe.
+
+| Id | Name | Tile and probe behaviour |
+|----|------|--------------------------|
+| 1 | Color flash | Solid full-screen yellow tile; whole-curtain color jumps. App code: hard steps through 8 colors |
+| 2 | Rainbow diagonal | Diagonal rainbow stripes; smooth sweep |
+| 3 | Rainbow stripes | Rainbow stripes in columns; like id 2 but with columns (watched in the app) |
+| 4 | Rainbow checker | Rainbow checker/dots; blinks |
+| 5 | Rainbow lines | Rainbow horizontal lines with gaps; blinks |
+| 6 | Blue white stripes | White and blue diagonal stripes |
+| 7 | Purple cyan sweep | Wide purple/cyan diagonal sweep |
+| 8 | Primary bands | Yellow, red and blue horizontal bands (not RGB) |
+| 9 | Rainbow fill | Rainbow bands in the lower half only; upper half blank |
+| 10 | Rainbow stack | Red line on top, rainbow lower part; rows stack one line at a time |
+| 11 | Rainbow stack sideways | Red vertical line on the left, rainbow vertical bands on the right |
+| 12 | Ice rain | White lines on top, dark-grey fade below |
+| 13 | Rainbow bands | Tile: vertical gradient cyan, green, yellow, orange. Animated in the app as rainbow bands in rows (watched; the user's words 'horizontal' and 'vertical' were mixed up, so rows and columns are taken from the tiles). Code not decoded |
+| 14 | RGB noise | Random colored pixels |
+| 15 | Purple rain | Dark-to-purple vertical gradient |
+| 16 | Red blue cross | Tile: dark to blue/purple to crimson gradient with dark end lines. Animated in the app as a red and a blue swipe crossing, purple where they overlap (watched). Code not decoded |
+| 17 | Color cycle | Solid azure blue tile; full-screen color cycle. App code: the same 8 colors as id 1, blended smoothly |
+
+The app's tiles are drawn by `DynamicEffect1` to `DynamicEffect17` (`flutter_component_library`,
+`animation_effect_bean.dart`), built in id order. Decoded from the Surplife 1.6.4 code: id 1 shows
+one color of the whole screen at a time, in 8 hard steps (red, magenta, purple, blue, cyan, green,
+yellow, orange); id 17 uses the same 8 colors but blends between neighbours, so it fades. Ids 4 and 5
+alternate their colors with black, which is the blink. This is the app's preview renderer, not
+proof of the firmware's timing. Ids 3, 13 and 16 are described from watching the animated previews in the app, not from the code.
+
 - The device pushes an EA 81 state notification after the command. Example for effect 10,
   speed 80: `ea810100c20323670a50f00000000000010190000001020300`.
 
@@ -459,9 +488,9 @@ The `ble-rgb curtain` commands still use their own flags (`--allow-curtain-c2`, 
 
 A curtain is one device with four entities:
 
-- **Light.** RGB only. The effect list is `Animation (uploaded)` and `Effect 1` to
-  `Effect 100`. Effects 1 and 10 are verified. The device echoes any ID from 0 to 255 in its
-  state, so the real effect count is unknown and 100 is tentative (`CURTAIN_EFFECT_COUNT`).
+- **Light.** RGB only. The effect list is `Animation (uploaded)` and the 17 built-in names in
+  `EFFECT_NAMES` (`CURTAIN_EFFECT_COUNT` = 17). Effect IDs 18 and above are ignored by the
+  device, so they are not offered, and a reported ID outside 1-17 shows no effect.
   Color and brightness are never reported, so the entity shows the last values sent as
   assumed state. Power, mode, effect and speed come from EA 81 (byte 6 power, byte 7 mode
   `0x66` color, `0x67` effect, `0x74` animation, byte 8 effect ID or play mode, byte 9 speed).
